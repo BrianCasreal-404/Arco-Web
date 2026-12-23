@@ -3436,7 +3436,12 @@ if('serviceWorker' in navigator && window.isSecureContext)
   navigator.serviceWorker.register('./sw.js').catch(()=>{})
 let signed=false,tab='device',remote=null,runId=0,searchText='',skip=0,editId=null
 const scoreName=t=>({violin:'Violin',piano:'Piano',guitar:'Electric guitar'})[t]
-const firebaseConfig=null
+const firebaseConfig={
+ apiKey:'AIzaSyAjp1DW9DXH1ynpnN5czjHObpfXspMnhb0',
+ authDomain:'arco-music-studio-7ee4f.firebaseapp.com',
+ projectId:'arco-music-studio-7ee4f',
+ appId:'1:181428251283:web:10e554ed3f39b724957b66'
+}
 let authApi,accountAuth,fire,scoreDB,cloudReady
 function portal(){
  $('#account').innerHTML='<button onclick="accountPanel()">'+(signed?'Account':'Sign in')+'</button>'
@@ -3448,7 +3453,7 @@ async function connectAccounts(){
  authApi=A;fire=D;scoreDB=D.getFirestore(client)
  accountAuth=A.initializeAuth(client,{persistence:A.browserSessionPersistence})
  await accountAuth.authStateReady()
- refreshAccount()
+ if(accountAuth.currentUser)refreshAccount()
 }
 function refreshAccount(){
  signed=!!accountAuth?.currentUser?.emailVerified
@@ -3626,7 +3631,8 @@ async function listOnline(offset){
  const box=$('#cloudList'),ticket=++runId,mine=tab==='mine'
  if(!box)return
  if(mine&&!signed){box.innerHTML='<button class="signin" onclick="accountPanel()">Sign in with email</button>';return}
- box.textContent='Loading scores…'
+ const samples=()=>!mine&&!offset?starter.map((x,i)=>(x[0]+' '+scoreName(x[1])).toLowerCase().includes(searchText.toLowerCase())?sampleRow(i):'').join(''):''
+ box.innerHTML=samples()+'<p role="status">Loading online scores…</p>'
  try{
   const result=await request((mine?'scores':'public')+'?offset='+offset+'&q='+encodeURIComponent(searchText))
   if(ticket!==runId||!box.isConnected)return
@@ -3638,10 +3644,13 @@ async function listOnline(offset){
     (mine?'<button onclick="scoreAction('+id+',1)">Edit</button><button onclick="scoreAction('+id+','+(x.shared?3:2)+')">'+(x.shared?'Make private':'Publish')+'</button><button onclick="scoreAction('+id+',4)">Delete</button>':signed?'<button onclick="scoreAction('+id+',5)">Save a copy</button>':'')+
     (x.shared?'<button onclick="scoreAction('+id+',6)">Copy link</button>':'')+'</div></div>'
   }).join('')
-  let studies=!mine&&!skip?starter.map((x,i)=>(x[0]+' '+scoreName(x[1])).toLowerCase().includes(searchText.toLowerCase())?sampleRow(i):'').join(''):''
+  let studies=samples()
   box.innerHTML=(cards+studies||'<p class="empty">'+(searchText?'No matching scores.':mine?'Your online library is empty. Add a score or save a public melody.':'No published scores yet.')+'</p>')+
    '<div class="controls">'+(offset?'<button onclick="listOnline('+(offset-12)+')">Previous</button>':'')+(result.more?'<button onclick="listOnline('+(offset+12)+')">Next</button>':'')+'</div>'
- }catch(e){box.textContent=e.message;box.insertAdjacentHTML('beforeend',' <button onclick="listOnline(skip)">Retry</button>')}
+ }catch(e){
+  if(ticket!==runId||!box.isConnected)return
+  box.innerHTML=samples()+'<p>Online scores unavailable. Check your connection.</p><button onclick="listOnline(skip)">Retry</button>'
+ }
 }
 function startOnline(x){
  changeInstrument(x.instrument)
