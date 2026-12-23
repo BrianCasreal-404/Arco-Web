@@ -551,12 +551,37 @@ main,article,aside,#work,#staff,.board,.studioBar,.underScore,.transport,.select
  .transport{margin-top:7px}
  #stage[open]{overflow-y:auto}
 }
+#account{display:flex;align-items:center;justify-content:flex-end}
+#account a,#account button,.signin{background:#12644e;color:white;border:0;border-radius:10px;font:600 14px/1.3 system-ui;padding:11px 15px;text-decoration:none;white-space:nowrap}
+header>div{grid-template-columns:auto 1fr auto auto;gap:12px}
+header nav{justify-self:center}
+.cloudtabs{display:flex;gap:5px;background:#eef3f0;border-radius:13px;padding:5px;margin-bottom:12px}
+.cloudtabs button{flex:1;background:none;border:0;color:#435650;min-height:42px;padding:6px}
+.cloudtabs button[aria-pressed=true]{background:white;color:#086448;box-shadow:0 1px 5px #193a3020}
+.cloudhint,.accountrow{font-size:14px;color:#4a625a;margin:8px 0 20px}
+.accountrow{display:flex;justify-content:space-between}
+.cloudhint a,.accountrow a{color:#085b43;font-weight:600}
+.findscore{display:flex;gap:8px;margin:14px 0}
+.findscore input{min-width:0;flex:1;padding:10px 12px;border:1px solid #cbdcd2;border-radius:10px;font:inherit}
+#cloudList .piece,.piece.row{gap:10px;flex-wrap:wrap}
+#notice{overflow-wrap:anywhere;color:#12644e}
+#cloudList .controls{gap:7px}
+@media(max-width:1060px){header nav button{padding-inline:7px}header nav button svg{display:none}}
+@media(min-width:761px) and (max-width:910px){header>div{height:auto;padding-top:8px;grid-template-columns:1fr auto auto}header nav{grid-area:2/1/3/4;height:39px;width:100%;justify-content:space-around}}
+@media(max-width:760px){
+ header>div{grid-template-columns:1fr auto auto;gap:5px}
+ header nav{grid-area:2/1/3/4;width:100%;margin:0}
+ #account a,#account button{padding:10px;font-size:12px}
+ .cloudtabs button{font-size:13px}
+}
+@media(max-width:680px){header nav button svg{display:block}}
+@media(max-width:420px){.instrument #instMark,.brand svg{display:none}.instrument #instrumentPick{padding-left:8px;min-width:0;width:113px;font-size:12px}.brand{font-size:24px}#account a,#account button{padding:9px 7px}.cloudtabs button{font-size:12px}}
 </style><meta name="theme-color" content="#ffffff"><meta name="apple-mobile-web-app-capable" content="yes">
 <header><div>
  <div class="brand"><svg viewBox="0 0 42 42" width="36" height="36" fill="none" aria-hidden="true"><rect width="42" height="42" rx="13" fill="#14634e"/><path d="M8 29L18 11Q21 6 23 12L34 30M16 30L24 16M11 23Q18 29 31 21" stroke="#fff8e9" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.7"/><circle cx="30" cy="11" r="2.3" fill="#ffc36f"/></svg>Arco</div>
  <nav aria-label="Studio"></nav>
  <label class="instrument"><span id="instMark"></span><select id="instrumentPick" aria-label="Instrument" onchange="changeInstrument(this.value)"><option value="violin">Violin</option><option value="guitar">Electric guitar</option><option value="piano">Piano</option></select><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></label>
-</div></header>
+<div id="account"></div></div></header>
 <main><article></article><aside></aside></main>
 <dialog id="stage" aria-labelledby="showTitle" oncancel="event.preventDefault();halt()">
  <div class="stageTop"><div><span id="showInstrument"></span><h2 id="showTitle"></h2></div>
@@ -1788,10 +1813,10 @@ async function loadScores(){
  try{library=await dbAction('getAll')}catch{volatile=true}
  if(page===4&&!draft)shelf()
 }
-function shelf(){
- $('#work').innerHTML=`<div class="row"><h2>Saved scores</h2><button class="primary" onclick="editPiece()">＋ Add score</button></div>
+function deviceShelf(){
+ $('#work').innerHTML=`<div class="row"><h2>Device scores</h2><button class="primary" onclick="editPiece()">＋ Add score</button></div>
  <p class="hint">${volatile?'Storage unavailable. Scores last until you close Arco.':'Saved on this device.'}</p>
- ${library.length?library.map((item,i)=>`<div class="piece row"><div><h3>${esc(item.title)}</h3><small>${item.items.length?item.items.length+' notes & rests':'Sheet only'} ${item.file?' · Sheet attached':''}</small></div><div class="controls"><button onclick="editPiece(${i})">Edit</button><button class="primary" onclick="openPiece(${i})">${item.items.length?'Practice':'View'} →</button></div></div>`).join(''):`<div class="empty"><h3>Bring your own music</h3><p>Convert printed PDF sheet music, import MusicXML or type your own melody.</p></div>`}
+ ${library.length?library.map((item,i)=>`<div class="piece row"><div><h3>${esc(item.title)}</h3><small>${item.items.length?item.items.length+' notes & rests':'Sheet only'} ${item.file?' · Sheet attached':''}</small></div><div class="controls">${item.items.length?'<button onclick="deviceUpload('+i+')">Save online</button>':''}<button onclick="editPiece(${i})">Edit</button><button class="primary" onclick="openPiece(${i})">${item.items.length?'Practice':'View'} →</button></div></div>`).join(''):`<div class="empty"><h3>Bring your own music</h3><p>Convert printed PDF sheet music, import MusicXML or type your own melody.</p></div>`}
  ${studySection()}<p id="notice" role="status" class="feedback"></p>`
 }
 function editPiece(i=-1){
@@ -2454,7 +2479,7 @@ let countIn=false,items=[],whole=[],startIndex=0,view=0,mode='',results=[],click
 function practice(){
  whole=page===5?current.items:parseLine(lessons[lesson][3])
  bookMode=page===5?recognizeBook():null;items=whole.slice();startIndex=view=active=0;results=[]
- let top=page===5&&current.study?studyNavigation():page===5?`<div class="row"><button onclick="go(4)">My scores</button><button onclick="go(4);editPiece(library.indexOf(current))">Edit score</button></div><h2 style="margin:20px 0">${esc(current.title)}</h2>`:''
+ let top=page===5&&current.study?studyNavigation():page===5?`<div class="row"><button onclick="go(4)">My scores</button>${current.cloud?'':'<button onclick="go(4);editPiece(library.indexOf(current))">Edit score</button>'}</div><h2 style="margin:20px 0">${esc(current.title)}</h2>`:''
  if(page===5&&items.length){
    if(items.some(e=>e.m!==null&&e.m<profile().low))top+='<p class="hint">This score goes below '+label(profile().low)+'. Select a higher passage or switch instruments.</p>'
    if(instrument==='guitar')top+='<p class="hint">Imported scores show sounding pitches. Play one string at a time.</p>'
@@ -3399,9 +3424,180 @@ function drawScene(c,w,h,s){
 
 if('serviceWorker' in navigator && window.isSecureContext)
   navigator.serviceWorker.register('./sw.js').catch(()=>{})
+const studio='https://arco-scores-47.sociablemalt512.chatgpt.site'
+const online=location.origin===studio||location.host==='127.0.0.1:8865'
+const login=studio+'/signin-with-chatgpt?return_to=%2F%3Fview%3Dmine'
+let signed=false,tab='device',remote=null,runId=0,searchText='',skip=0,editId=null
+const scoreName=t=>({violin:'Violin',piano:'Piano',guitar:'Electric guitar'})[t]
+function portal(){
+ const p=$('#account')
+ if(!p)return
+ p.innerHTML=signed?'<button onclick="goLibrary(\'mine\')">My account</button>':'<a href="'+login+'" target="_top">Sign in</a>'
+}
+function shelf(){
+ if(!online||tab==='device'){
+  deviceShelf()
+  const area=$('#work')
+  area.insertAdjacentHTML('afterbegin',tabs())
+  return
+ }
+ browse()
+}
+function tabs(){
+ let links=[['device','On device'],['mine','Online'],['public','Public scores']]
+ return '<div class="cloudtabs">'+links.map(([key,label])=>'<button aria-pressed="'+(key===tab)+'" onclick="goLibrary(\''+key+'\')">'+label+'</button>').join('')+'</div>'+
+ (signed?'<div class="accountrow">Signed in with ChatGPT <a href="/signout-with-chatgpt?return_to=%2F" target="_top">Sign out</a></div>':'<p class="cloudhint"><a href="'+login+'" target="_top">Sign in with ChatGPT</a> to save across devices. New online scores are private.</p>')
+}
+function goLibrary(key){
+ if(!online&&key!=='device'){location.assign(key==='mine'?login:studio+'/?view=public');return}
+ if(draft&&!confirm('Leave this unsaved score?'))return
+ tab=key;skip=0;searchText='';editId=null;go(4)
+}
+async function request(path,method='GET',body){
+ const res=await fetch('/api/'+path,{method,cache:'no-store',headers:{'X-Arco':'library','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})
+ if(res.status===401){signed=false;portal()}
+ const data=await res.json().catch(()=>null)
+ if(!res.ok||!data)throw Error(data?.error||'Online library unavailable. Please retry.')
+ return data
+}
+function announce(message){
+ const el=$('#notice')
+ if(el){el.textContent=message;el.scrollIntoView({block:'nearest'})}
+}
+function browse(){
+ const mine=tab==='mine'
+ $('#work').innerHTML=tabs()+'<div class="row"><h2>'+(mine?'My online scores':'Public scores')+'</h2>'+
+ (mine&&signed?'<button class="primary" onclick="newOnline()">＋ Add score</button>':'')+'</div>'+
+ '<p class="cloudhint">'+(mine?'Only you can see private scores. Editing a shared score makes it private again.':'Choose a melody to play, or save a private copy to your account.')+'</p>'+
+ '<form class="findscore" onsubmit="event.preventDefault();searchText=this.elements.query.value.trim();listOnline(0)"><input name="query" type="search" aria-label="Search by title or instrument" maxlength="100" placeholder="Search by title or instrument" value="'+esc(searchText)+'"><button>Search</button></form><p role="status" id="notice"></p><div id="cloudList"></div>'
+ listOnline(skip)
+}
+function newOnline(){editId=null;editPiece();prepareEditor()}
+function prepareEditor(){
+ $('#saveScore').textContent='Save online'
+ $('#saveScore').onclick=()=>saveEditor()
+ $('#saveScore').insertAdjacentHTML('beforebegin','<small class="cloudhint">Private melody only. Original files stay on this device.</small>')
+}
+async function saveEditor(){
+ try{
+  const line=$('#line').value.trim(),items=parseLine(line),title=$('#pieceTitle').value.trim()||'Untitled score'
+  const sections=line.split('|').map(x=>x.trim().split(/[\s,]+/).filter(Boolean).length).filter(Boolean)
+  const b=$('#saveScore');b.disabled=true
+  try{await request(editId?'scores/'+editId:'scores',editId?'PUT':'POST',{items,title,sections,instrument})}finally{b.disabled=false}
+  draft=null;goLibrary('mine');announce('Saved privately to your account.')
+ }catch(e){announce(e.message)}
+}
+const starter=[
+ ['Morning steps','violin','D4 E4 F#4 G4 | A4:2 G4 F#4 | E4:2 D4:2'],
+ ['Open road','guitar','E2 E2:0.5 G2:0.5 A2:2 | D3 A2 G2 E2'],
+ ['Five little keys','piano','C4 D4 E4 G4 | F4 E4 D4:2 | G4 E4 D4 C4']
+]
+function sampleRow(i){
+ const [name,inst,notes]=starter[i]
+ return '<div class="piece row"><div><h3>'+name+'</h3><small>'+scoreName(inst)+' · Arco study</small></div><div class="controls"><button onclick="playSample('+i+')">Practice</button>'+(signed?'<button onclick="playSample('+i+',true)">Save a copy</button>':'')+'</div></div>'
+}
+function playSample(i,copy=false){
+ const [title,inst,notes]=starter[i]
+ changeInstrument(inst)
+ const x={title,instrument:inst,items:parseLine(notes)}
+ if(copy)saveCopy(x);else startOnline(x)
+}
+async function listOnline(offset){
+ const box=$('#cloudList'),ticket=++runId,mine=tab==='mine'
+ if(!box)return
+ if(mine&&!signed){box.innerHTML='<a class="signin" target="_top" href="'+login+'">Sign in with ChatGPT</a>';return}
+ box.textContent='Loading scores…'
+ try{
+  const result=await request((mine?'scores':'public')+'?offset='+offset+'&q='+encodeURIComponent(searchText))
+  if(ticket!==runId||!box.isConnected)return
+  skip=offset
+  const cards=result.rows.map(x=>{
+   const id="'"+x.id+"'"
+   return '<div class="piece row"><div><h3>'+esc(x.title)+'</h3><small>'+scoreName(x.instrument)+' · '+x.notes+' notes & rests'+(mine?(x.shared?' · Public':' · Private'):'')+'</small></div><div class="controls">'+
+    '<button class="primary" onclick="scoreAction('+id+',0)">Practice</button>'+
+    (mine?'<button onclick="scoreAction('+id+',1)">Edit</button><button onclick="scoreAction('+id+','+(x.shared?3:2)+')">'+(x.shared?'Make private':'Publish')+'</button><button onclick="scoreAction('+id+',4)">Delete</button>':signed?'<button onclick="scoreAction('+id+',5)">Save a copy</button>':'')+
+    (x.shared?'<button onclick="scoreAction('+id+',6)">Copy link</button>':'')+'</div></div>'
+  }).join('')
+  let studies=!mine&&!skip?starter.map((x,i)=>(x[0]+' '+scoreName(x[1])).toLowerCase().includes(searchText.toLowerCase())?sampleRow(i):'').join(''):''
+  box.innerHTML=(cards+studies||'<p class="empty">'+(searchText?'No matching scores.':mine?'Your online library is empty. Add a score or save a public melody.':'No published scores yet.')+'</p>')+
+   '<div class="controls">'+(offset?'<button onclick="listOnline('+(offset-12)+')">Previous</button>':'')+(result.more?'<button onclick="listOnline('+(offset+12)+')">Next</button>':'')+'</div>'
+ }catch(e){box.textContent=e.message;box.insertAdjacentHTML('beforeend',' <button onclick="listOnline(skip)">Retry</button>')}
+}
+function startOnline(x){
+ changeInstrument(x.instrument)
+ current={...x,cloud:true};go(5)
+}
+async function saveCopy(x){
+ try{await request('scores','POST',x);goLibrary('mine');announce('Private copy saved.')}catch(e){announce(e.message)}
+}
+async function scoreAction(id,action){
+ try{
+  const url='scores/'+id
+  if(action===6){
+   const link=location.origin+'/?score='+id
+   try{await navigator.clipboard.writeText(link);announce('Link copied.')}catch{announce(link)}
+   return
+  }
+  if(action===2||action===3||action===4){
+   if(!confirm(action===2?'Publish the title, instrument and notes for anyone to practice and copy? Only publish music you have permission to share. Copies can remain after you make this private.':action===3?'Remove this melody from Public scores and disable its public link?':'Delete this online score and remove its public link?'))return
+   await request(url,action===4?'DELETE':'PATCH',{shared:action===2})
+   await listOnline(0);announce(action===2?'Published in Public scores.':action===3?'This score is now private.':'Online score deleted.')
+   return
+  }
+  const x=await request(url)
+  if(action===0)startOnline(x)
+  if(action===5)await saveCopy(x)
+  if(action===1){changeInstrument(x.instrument);editPiece();editId=id;draft={...draft,...x};$('#pieceTitle').value=x.title;let start=0;$('#line').value=x.sections.length?x.sections.map(n=>asText(x.items.slice(start,start+=n))).join(' | '):asText(x.items);prepareEditor()}
+ }catch(e){announce(e.message)}
+}
+function deviceUpload(i){
+ const x=library[i]
+ if(!x.items.length){announce('Add playable notes before saving online.');return}
+ const copy={title:x.title,instrument,items:x.items,sections:x.sections}
+ if(online&&signed){saveCopy(copy);return}
+ if(online){sessionStorage.setItem('pendingScore',JSON.stringify(copy));location.assign(login);return}
+ const popup=window.open(studio+'/?transfer=1','_blank')
+ if(!popup){announce('Allow a new tab or export the score as MusicXML and import it in Online.');return}
+ function relay(e){
+  if(e.origin!==studio||e.source!==popup||e.data!=='ready')return
+  popup.postMessage({arco:copy},studio);window.removeEventListener('message',relay)
+ }
+ window.addEventListener('message',relay)
+ setTimeout(()=>window.removeEventListener('message',relay),60000)
+}
+async function bootScores(){
+ portal()
+ if(!online)return
+ const args=new URLSearchParams(location.search)
+ if(args.has('transfer')&&window.opener){
+  const home='https://briancasreal-404.github.io'
+  const source=window.opener
+  window.addEventListener('message',e=>{
+   if(e.origin!==home||e.source!==source||!e.data?.arco)return
+   sessionStorage.setItem('pendingScore',JSON.stringify(e.data.arco));location.replace('/?view=mine')
+  })
+  source.postMessage('ready',home)
+  goLibrary('mine');announce('Waiting for your score. If this tab cannot connect, import the melody as MusicXML.')
+  return
+ }
+ try{signed=(await request('session')).signedIn}catch{}
+ portal()
+ const view=args.get('view'),id=args.get('score')
+ if(id&&/^[a-f0-9-]{36}$/.test(id)){goLibrary('public');await scoreAction(id,0);return}
+ if(['public','mine','device'].includes(view))goLibrary(view)
+ if(view==='mine'&&sessionStorage.getItem('pendingScore')){
+  if(!signed){announce('Sign in to finish saving your melody.');return}
+  const x=JSON.parse(sessionStorage.getItem('pendingScore'));sessionStorage.removeItem('pendingScore')
+  if(confirm('Save “'+String(x.title).slice(0,100)+'” privately in your online library?'))await saveCopy(x)
+ }
+}
+
+window.addEventListener('pageshow',event=>{if(online&&event.persisted)location.reload()})
+
 window.addEventListener('pagehide',halt)
 render()
 loadScores()
+bootScores()
 
 </script><!-- Bundled unmodified PDF.js 6.5.438 modules, Mozilla Foundation.
 

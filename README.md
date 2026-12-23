@@ -1,3 +1,5 @@
 # Arco Music Studio
 
-[Open Arco](https://briancasreal-404.github.io/Arco-Web/) on your phone or desktop to practice violin, electric guitar or piano. Choose a lesson or import your own score. Allow microphone access for live pitch and rhythm feedback. Audio analysis and saved scores stay on your device.
+[Open Arco](https://briancasreal-404.github.io/Arco-Web/) to practice violin, electric guitar or piano. [Explore public scores](https://arco-scores-47.sociablemalt512.chatgpt.site/?view=public) without an account, or sign in with ChatGPT to save private melodies.
+
+Choose My scores → Online to manage scores. Publish shares the title, instrument and playable notes. Make private withdraws the public link. Previously saved copies remain. Original sheets and microphone audio stay on your device.
