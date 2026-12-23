@@ -1,4 +1,4 @@
-const store = 'arco-shell-v3'
+const store = 'arco-shell-v4'
 const base = self.registration.scope
 const home = new URL('./', base).href
 const files = ['192.png', '512.png', 'app.webmanifest'].map(s=>new URL(s,base).href)

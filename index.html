@@ -620,6 +620,16 @@ header nav{justify-self:center}
 <path id="f" d="M-17 -5C-30 -12 -14 28 -29 24" fill="none" stroke="#502434" stroke-width="3" stroke-linecap="round"/><use href="#f" transform="scale(-1 1)"/>
 <path d="M-4 -98L-7 35M-1 -98L-2 35M1 -98L2 35M4 -98L7 35" stroke="#ffefcb" stroke-width=".8"/></g>
 <g transform="translate(65 52) rotate(39)"><path d="M0 0Q110 10 218 0V8" fill="none" stroke="#703823" stroke-width="4"/><path d="M0 10H218" stroke="#fff4cb" stroke-width="3"/><path d="M0 0H30V10H0" fill="#30273b"/></g></svg></template>
+<style>
+#emailPanel{width:min(410px,93vw);border:0;border-radius:20px;padding:24px;color:#163f34}
+#emailPanel::backdrop{background:#0b251d77}
+#emailPanel h2{margin:0;font-size:22px}
+#emailPanel input{display:block;width:100%;font:inherit;padding:12px;margin:6px 0 14px;border:1px solid #bacbc4;border-radius:10px}
+#emailPanel button{margin:4px 4px 4px 0}
+#emailPanel form button{width:100%;margin-bottom:12px}
+#emailPanel p{overflow-wrap:anywhere}
+</style>
+<dialog id="emailPanel" aria-labelledby="emailTitle"></dialog>
 <script>
 const $=s=>document.querySelector(s), article=$('article'),aside=$('aside')
 const violinLessons=[
@@ -3424,18 +3434,132 @@ function drawScene(c,w,h,s){
 
 if('serviceWorker' in navigator && window.isSecureContext)
   navigator.serviceWorker.register('./sw.js').catch(()=>{})
-const studio='https://arco-scores-47.sociablemalt512.chatgpt.site'
-const online=location.origin===studio||location.host==='127.0.0.1:8865'
-const login=studio+'/signin-with-chatgpt?return_to=%2F%3Fview%3Dmine'
 let signed=false,tab='device',remote=null,runId=0,searchText='',skip=0,editId=null
 const scoreName=t=>({violin:'Violin',piano:'Piano',guitar:'Electric guitar'})[t]
+const firebaseConfig=null
+let authApi,accountAuth,fire,scoreDB,cloudReady
 function portal(){
- const p=$('#account')
- if(!p)return
- p.innerHTML=signed?'<button onclick="goLibrary(\'mine\')">My account</button>':'<a href="'+login+'" target="_top">Sign in</a>'
+ $('#account').innerHTML='<button onclick="accountPanel()">'+(signed?'Account':'Sign in')+'</button>'
+}
+async function connectAccounts(){
+ if(!firebaseConfig)return
+ const [app,A,D]=await Promise.all(['app','auth','firestore'].map(n=>import('https://www.gstatic.com/firebasejs/13.5.1/firebase-'+n+'.js')))
+ const client=app.initializeApp(firebaseConfig)
+ authApi=A;fire=D;scoreDB=D.getFirestore(client)
+ accountAuth=A.initializeAuth(client,{persistence:A.browserSessionPersistence})
+ await accountAuth.authStateReady()
+ refreshAccount()
+}
+function refreshAccount(){
+ signed=!!accountAuth?.currentUser?.emailVerified
+ portal()
+ if(page===4&&!draft)shelf()
+}
+function accountPanel(mode='login',message=''){
+ const dialog=$('#emailPanel'),u=accountAuth?.currentUser
+ const signup=mode==='signup',reset=mode==='reset'
+ const heading=!firebaseConfig?'Email accounts':u?'Your account':signup?'Create account':reset?'Reset password':'Sign in with email'
+ dialog.innerHTML='<div class="row"><h2 id="emailTitle">'+heading+'</h2><button aria-label="Close" onclick="this.closest(\'dialog\').close()">×</button></div><p role="status"></p>'
+ const status=dialog.querySelector('p')
+ if(!dialog.open)dialog.showModal()
+ if(!firebaseConfig){status.textContent='Email sign-up and online saving are being set up. You can save on this device and practice public studies now.';return}
+ if(!accountAuth){
+  status.textContent='Connecting…'
+  cloudReady.then(()=>{if(dialog.open)accountPanel(mode,message)},()=>status.textContent='Could not connect. Check your connection and reload Arco.')
+  return
+ }
+ status.textContent=message||(u?u.email+(signed?'':' · Verify your email, then check again.'):'')
+ const button=(label,action)=>{
+  const b=document.createElement('button');b.textContent=label;dialog.append(b)
+  b.onclick=async()=>{b.disabled=true;try{await action()}catch(e){problem(e)}finally{b.disabled=false}}
+ }
+ function problem(e){
+  status.textContent=({'auth/invalid-credential':'Check your email and password.','auth/email-already-in-use':'Try signing in or resetting your password.','auth/too-many-requests':'Try again later.','auth/weak-password':'Please choose a stronger password.','auth/network-request-failed':'Check your connection and try again.'})[e.code]||'Could not complete this request. Please try again.'
+ }
+ const A=authApi
+ if(u){
+  if(!signed){
+   button('Check verification',async()=>{await A.reload(u);await A.getIdToken(u,true);refreshAccount();accountPanel()})
+   button('Resend email',async()=>{await A.sendEmailVerification(u);status.textContent='Verification sent. Check your inbox.'})
+  }else button('My online scores',()=>{dialog.close();goLibrary('mine')})
+  button('Sign out',async()=>{await A.signOut(accountAuth);dialog.close();refreshAccount();if(editId||$('#saveScore')?.textContent==='Save online'){editId=null;go(4)}})
+  return
+ }
+ const form=document.createElement('form')
+ form.innerHTML='<label>Email<input type="email" name="email" required autocomplete="username"></label>'+
+ (reset?'':'<label>Password<input type="password" name="password" required '+(signup?'minlength="8" autocomplete="new-password" placeholder="At least 8 characters"':'autocomplete="current-password"')+'></label>')+
+ '<button class="primary">'+(signup?'Create account':reset?'Send reset email':'Sign in')+'</button>'
+ dialog.append(form)
+ form.onsubmit=async event=>{
+  event.preventDefault()
+  const email=form.elements.email.value.trim(),submit=form.querySelector('button')
+  submit.disabled=true
+  try{
+   if(reset){await A.sendPasswordResetEmail(accountAuth,email);accountPanel('login','Check your inbox for a reset link.');return}
+   await (signup?A.createUserWithEmailAndPassword:A.signInWithEmailAndPassword)(accountAuth,email,form.elements.password.value)
+   form.reset();refreshAccount()
+   if(signed){dialog.close();return}
+   accountPanel()
+   if(signup)try{await A.sendEmailVerification(accountAuth.currentUser)}catch{$('#emailPanel p').textContent='Could not send verification. Use Resend email.'}
+  }catch(e){problem(e)}finally{submit.disabled=false}
+ }
+ button(signup||reset?'Back to sign in':'Create account',()=>accountPanel(signup||reset?'login':'signup'))
+ if(!signup&&!reset)button('Forgot password?',()=>accountPanel('reset'))
+}
+const validCloudId=id=>/^[a-zA-Z0-9]{20}$/.test(id)
+function cleanSong(x){
+ if(!['violin','guitar','piano'].includes(x.instrument)||!Array.isArray(x.items)||!x.items.length||x.items.length>1500)throw Error('Invalid melody.')
+ const items=x.items.map(({m,d,spelling})=>{
+  if((m!==null&&(!Number.isInteger(m)||m<profiles[x.instrument].low||m>96))||!Number.isFinite(d)||d<.06||d>128)throw Error('Invalid note.')
+  return {m,d,spelling:m===null?'R':typeof spelling==='string'&&/^[A-G][#b]?[2-7]$/.test(spelling)?spelling:label(m).replace('♯','#')}
+ })
+ if(!items.some(v=>v.m!==null))throw Error('Add a pitched note.')
+ const s=x.sections
+ const sections=Array.isArray(s)&&s.length<=items.length&&s.every(n=>Number.isInteger(n)&&n>0)&&s.reduce((a,b)=>a+b,0)===items.length?s:[]
+ return {items,sections}
+}
+async function request(path,method='GET',body){
+ if(!firebaseConfig&&path.startsWith('public?'))return {rows:[],more:false}
+ await cloudReady
+ if(!scoreDB)throw Error('Online library unavailable.')
+ const D=fire,user=accountAuth.currentUser,collection=D.collection(scoreDB,'scores')
+ const [route,search]=path.split('?'),id=route.split('/')[1]
+ if(id&&!validCloudId(id))throw Error('Invalid score link.')
+ const ref=id&&D.doc(collection,id)
+ if(method!=='GET'||route==='scores'&&search)if(!user?.emailVerified)throw Error('Sign in and verify your email first.')
+ if(method==='DELETE')return D.deleteDoc(ref)
+ if(method==='PATCH')return D.updateDoc(ref,{shared:body.shared,updated:D.serverTimestamp()})
+ if(method==='POST'||method==='PUT'){
+  const song=cleanSong(body)
+  const row={title:String(body.title).trim().slice(0,100)||'Untitled',instrument:body.instrument,notes:song.items.length,melody:JSON.stringify(song),shared:false,owner:user.uid,updated:D.serverTimestamp()}
+  return ref?D.updateDoc(ref,row):D.addDoc(collection,row)
+ }
+ function metadata(doc){
+  const x=doc.data()
+  if(!x||!validCloudId(doc.id)||typeof x.title!=='string'||!Number.isInteger(x.notes)||!['violin','guitar','piano'].includes(x.instrument))return null
+  return {id:doc.id,title:x.title.slice(0,100),instrument:x.instrument,notes:x.notes,shared:x.shared===true}
+ }
+ if(ref){
+  const doc=await D.getDocFromServer(ref),row=metadata(doc)
+  if(!row)throw Error('Score unavailable.')
+  return {...row,...cleanSong({...JSON.parse(doc.data().melody),instrument:row.instrument})}
+ }
+ const args=new URLSearchParams(search),offset=Number(args.get('offset')),q=args.get('q').toLowerCase()
+ const filter=route==='public'?D.where('shared','==',true):D.where('owner','==',user.uid)
+ const rows=[]
+ let cursor
+ do{
+  const batch=await D.getDocsFromServer(D.query(collection,filter,...(cursor?[D.startAfter(cursor)]:[]),D.limit(24)))
+  for(const doc of batch.docs){
+   const row=metadata(doc)
+   if(row&&(row.title+' '+scoreName(row.instrument)).toLowerCase().includes(q))rows.push(row)
+  }
+  cursor=batch.size===24?batch.docs.at(-1):null
+ }while(cursor&&rows.length<=offset+12)
+ return {rows:rows.slice(offset,offset+12),more:rows.length>offset+12}
 }
 function shelf(){
- if(!online||tab==='device'){
+ if(tab==='device'){
   deviceShelf()
   const area=$('#work')
   area.insertAdjacentHTML('afterbegin',tabs())
@@ -3446,19 +3570,11 @@ function shelf(){
 function tabs(){
  let links=[['device','On device'],['mine','Online'],['public','Public scores']]
  return '<div class="cloudtabs">'+links.map(([key,label])=>'<button aria-pressed="'+(key===tab)+'" onclick="goLibrary(\''+key+'\')">'+label+'</button>').join('')+'</div>'+
- (signed?'<div class="accountrow">Signed in with ChatGPT <a href="/signout-with-chatgpt?return_to=%2F" target="_top">Sign out</a></div>':'<p class="cloudhint"><a href="'+login+'" target="_top">Sign in with ChatGPT</a> to save across devices. New online scores are private.</p>')
+ (signed?'<p class="cloudhint">New online scores are private.</p>':'')
 }
 function goLibrary(key){
- if(!online&&key!=='device'){location.assign(key==='mine'?login:studio+'/?view=public');return}
  if(draft&&!confirm('Leave this unsaved score?'))return
  tab=key;skip=0;searchText='';editId=null;go(4)
-}
-async function request(path,method='GET',body){
- const res=await fetch('/api/'+path,{method,cache:'no-store',headers:{'X-Arco':'library','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})
- if(res.status===401){signed=false;portal()}
- const data=await res.json().catch(()=>null)
- if(!res.ok||!data)throw Error(data?.error||'Online library unavailable. Please retry.')
- return data
 }
 function announce(message){
  const el=$('#notice')
@@ -3466,9 +3582,13 @@ function announce(message){
 }
 function browse(){
  const mine=tab==='mine'
+ if(mine&&!signed){
+  $('#work').innerHTML=tabs()+'<h2>My online scores</h2>'+(firebaseConfig?'<button class="signin" onclick="accountPanel()">Sign in with email</button>':'<p>Email accounts are being set up. Save your scores on this device for now.</p><button class="primary" onclick="goLibrary(\'device\')">Open device scores</button>')
+  return
+ }
  $('#work').innerHTML=tabs()+'<div class="row"><h2>'+(mine?'My online scores':'Public scores')+'</h2>'+
  (mine&&signed?'<button class="primary" onclick="newOnline()">＋ Add score</button>':'')+'</div>'+
- '<p class="cloudhint">'+(mine?'Only you can see private scores. Editing a shared score makes it private again.':'Choose a melody to play, or save a private copy to your account.')+'</p>'+
+ '<p class="cloudhint">'+(mine?'Only you can see private scores. Editing a shared score makes it private again.':signed?'Choose a melody to play, or save a private copy to your account.':'Choose a melody to practice. No account needed.')+'</p>'+
  '<form class="findscore" onsubmit="event.preventDefault();searchText=this.elements.query.value.trim();listOnline(0)"><input name="query" type="search" aria-label="Search by title or instrument" maxlength="100" placeholder="Search by title or instrument" value="'+esc(searchText)+'"><button>Search</button></form><p role="status" id="notice"></p><div id="cloudList"></div>'
  listOnline(skip)
 }
@@ -3505,7 +3625,7 @@ function playSample(i,copy=false){
 async function listOnline(offset){
  const box=$('#cloudList'),ticket=++runId,mine=tab==='mine'
  if(!box)return
- if(mine&&!signed){box.innerHTML='<a class="signin" target="_top" href="'+login+'">Sign in with ChatGPT</a>';return}
+ if(mine&&!signed){box.innerHTML='<button class="signin" onclick="accountPanel()">Sign in with email</button>';return}
  box.textContent='Loading scores…'
  try{
   const result=await request((mine?'scores':'public')+'?offset='+offset+'&q='+encodeURIComponent(searchText))
@@ -3534,7 +3654,7 @@ async function scoreAction(id,action){
  try{
   const url='scores/'+id
   if(action===6){
-   const link=location.origin+'/?score='+id
+   const link=location.origin+location.pathname+'?score='+id
    try{await navigator.clipboard.writeText(link);announce('Link copied.')}catch{announce(link)}
    return
   }
@@ -3554,46 +3674,17 @@ function deviceUpload(i){
  const x=library[i]
  if(!x.items.length){announce('Add playable notes before saving online.');return}
  const copy={title:x.title,instrument,items:x.items,sections:x.sections}
- if(online&&signed){saveCopy(copy);return}
- if(online){sessionStorage.setItem('pendingScore',JSON.stringify(copy));location.assign(login);return}
- const popup=window.open(studio+'/?transfer=1','_blank')
- if(!popup){announce('Allow a new tab or export the score as MusicXML and import it in Online.');return}
- function relay(e){
-  if(e.origin!==studio||e.source!==popup||e.data!=='ready')return
-  popup.postMessage({arco:copy},studio);window.removeEventListener('message',relay)
- }
- window.addEventListener('message',relay)
- setTimeout(()=>window.removeEventListener('message',relay),60000)
+ if(!signed){accountPanel();return}
+ saveCopy(copy)
 }
 async function bootScores(){
  portal()
- if(!online)return
- const args=new URLSearchParams(location.search)
- if(args.has('transfer')&&window.opener){
-  const home='https://briancasreal-404.github.io'
-  const source=window.opener
-  window.addEventListener('message',e=>{
-   if(e.origin!==home||e.source!==source||!e.data?.arco)return
-   sessionStorage.setItem('pendingScore',JSON.stringify(e.data.arco));location.replace('/?view=mine')
-  })
-  source.postMessage('ready',home)
-  goLibrary('mine');announce('Waiting for your score. If this tab cannot connect, import the melody as MusicXML.')
-  return
- }
- try{signed=(await request('session')).signedIn}catch{}
- portal()
- const view=args.get('view'),id=args.get('score')
- if(id&&/^[a-f0-9-]{36}$/.test(id)){goLibrary('public');await scoreAction(id,0);return}
+ cloudReady=connectAccounts()
+ cloudReady.catch(()=>{})
+ const args=new URLSearchParams(location.search),view=args.get('view'),id=args.get('score')
+ if(id&&validCloudId(id)){goLibrary('public');await scoreAction(id,0);return}
  if(['public','mine','device'].includes(view))goLibrary(view)
- if(view==='mine'&&sessionStorage.getItem('pendingScore')){
-  if(!signed){announce('Sign in to finish saving your melody.');return}
-  const x=JSON.parse(sessionStorage.getItem('pendingScore'));sessionStorage.removeItem('pendingScore')
-  if(confirm('Save “'+String(x.title).slice(0,100)+'” privately in your online library?'))await saveCopy(x)
- }
 }
-
-window.addEventListener('pageshow',event=>{if(online&&event.persisted)location.reload()})
-
 window.addEventListener('pagehide',halt)
 render()
 loadScores()
